@@ -1,94 +1,534 @@
----
-layout: default
----
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aaron Shi</title>
+<meta name="description" content="FPGA and low-latency systems">
+<meta name="author" content="Aaron Shi">
+<link rel="canonical" href="https://pakkachan.github.io/">
+<link rel="alternate" type="application/atom+xml" title="Aaron Shi" href="/feed.xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100;200;300;400&display=swap">
+<script>
+(function () { var t = null; try { t = localStorage.getItem('theme'); } catch (e) {}
+  if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', t); })();
+</script>
+<style>
+:root { color-scheme: dark; --bg: #111111; --fg: #ebe9e5; --muted: #8f8d89; --rule: rgba(255,255,255,.16); --hover: #e64626; --accent: #e64626; --soft: #1a1a1a; --glass: rgba(255,255,255,.03); --glass-edge: rgba(255,255,255,.14); --display: "Helvetica Neue", "Geist", Helvetica, Arial, sans-serif; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) { color-scheme: light; --bg: #f2f1ee; --fg: #141414; --muted: #6d6c69; --rule: rgba(0,0,0,.14); --hover: #e64626; --accent: #e64626; --soft: #e9e8e4; --glass: rgba(255,255,255,.22); --glass-edge: rgba(255,255,255,.6); } }
+:root[data-theme="light"] { color-scheme: light; --bg: #f2f1ee; --fg: #141414; --muted: #6d6c69; --rule: rgba(0,0,0,.14); --hover: #e64626; --accent: #e64626; --soft: #e9e8e4; --glass: rgba(255,255,255,.22); --glass-edge: rgba(255,255,255,.6); }
+:root[data-theme="dark"] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); }
+body { font: 300 16px/1.6 var(--display); letter-spacing: -.01em; -webkit-font-smoothing: antialiased; overflow-x: clip; }
+a { color: inherit; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+a:hover { color: var(--hover); text-decoration-color: var(--hover); }
+a:focus-visible, button:focus-visible { outline: 1px solid currentColor; outline-offset: 3px; }
+h1, h2, h3 { font-weight: 300; margin: 0; text-wrap: balance; }
+p { margin: 0 0 1em; }
+ul { margin: 0; padding: 0; list-style: none; }
 
-{% comment %}
-  Front page menu. Clicking a heading opens its links and closes the others;
-  clicking the open heading closes it.
-  Blogs lists the posts and the pages in _data/interactive.yml, newest first.
-  Each row is "YYYY-MM-DD|~|url|~|title".
-{% endcomment %}
-{%- capture rows -%}
-  {%- for post in site.posts -%}{{ post.date | date: "%Y-%m-%d" }}|~|{{ post.url }}|~|{{ post.menu_title | default: post.title }}@@{%- endfor -%}
-  {%- for item in site.data.interactive -%}{{ item.date | date: "%Y-%m-%d" }}|~|{{ item.url }}|~|{{ item.title }}@@{%- endfor -%}
-{%- endcapture -%}
-{%- assign rows = rows | split: "@@" | sort | reverse -%}
+/* frosted floating bar */
+.hdr { position: fixed; z-index: 30; top: calc(12px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%);
+  width: min(760px, calc(100% - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  display: flex; justify-content: space-between; align-items: center; gap: 2ch; padding: 9px 16px;
+  background: var(--glass); border: 1px solid var(--glass-edge); border-radius: 6px;
+  box-shadow: 0 0 0 .5px rgba(0,0,0,.06), inset 0 1px 0 rgba(255,255,255,.2);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); font-size: 14px; line-height: 1.5; }
+.hdr a { text-decoration: none; padding: 6px 0; }
 
-<div class="menu">
-  <div class="menu-group open">
-    <button class="menu-head" type="button" aria-expanded="true" aria-controls="menu-home">
-      <span class="menu-sq" aria-hidden="true"></span><span class="menu-txt">Home</span>
-    </button>
-    <div class="menu-roll" id="menu-home"><ul class="menu-sub">
-      <li><a href="{{ site.baseurl }}/about/">About me</a></li>
-    </ul></div>
+.hdr .right { display: flex; align-items: center; gap: 2ch; }
+.hdr nav { display: flex; gap: 2ch; }
+.hdr nav a { color: var(--muted); white-space: nowrap; }
+.hdr nav a:hover { color: var(--hover); }
+.hdr nav a[aria-current="page"] { color: var(--fg); }
+.hdr .theme { font: inherit; font-size: 14px; letter-spacing: inherit; color: var(--muted); background: none; border: 0; padding: 6px 0; cursor: pointer; white-space: nowrap; }
+.hdr .theme:hover { color: var(--hover); }
+.hdr .theme { display: flex; align-items: center; padding: 4px 0 4px 6px; }
+.hdr .theme svg { display: block; fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.hdr .theme .moon { display: none; }
+.hdr .theme:hover svg { opacity: .7; }
+:root[data-theme="light"] .hdr .theme svg { stroke: #000; }
+:root[data-theme="light"] .hdr .theme .sun { display: none; }
+:root[data-theme="light"] .hdr .theme .moon { display: block; }
+.hdr .right { flex: 1; justify-content: space-between; }
+@media (max-width: 640px) {
+  .hdr { padding: 6px 12px; font-size: 13px; }
+  .hdr .right { gap: 1.2ch; }
+  .hdr nav { flex: 1; justify-content: space-between; gap: 1ch; }
+}
+
+
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 108px 40px;
+  padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 640px) { .wrap { padding-top: 92px; } }
+
+body { min-height: 100vh; min-height: 100svh; }
+.top { padding-bottom: 22px; border-bottom: 1px solid var(--rule); }
+.page[data-page="home"] .top { border-bottom: 0; padding-bottom: 30px; }
+.top h1 { font-weight: 300; font-size: 28px; line-height: 1.15; letter-spacing: -.03em; }
+.top .cap { font-size: 14px; color: var(--muted); margin: 0 0 10px; }
+.top .lede { margin: 14px 0 0; max-width: 34em; }
+.top .links { font-size: 15px; margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 2px; }
+.top .links a, .top .links span { white-space: nowrap; }
+.top .links .sep { margin: 0 1.2ch; color: var(--rule); }
+.tbd { color: var(--muted); }
+
+section { padding: 28px 0; border-bottom: 1px solid var(--rule); }
+section:last-of-type { border-bottom: 0; }
+h2 { font-size: 22px; line-height: 1.2; letter-spacing: -.03em; margin-bottom: 14px; }
+.course { color: var(--muted); margin-left: .4ch; }
+h3 { font-size: 17px; line-height: 1.35; letter-spacing: -.015em; font-weight: 400; }
+.meta, .small { font-size: 14px; color: var(--muted); }
+
+/* abstract lettering (lettering.js) */
+[data-face] { display: block; }
+[data-face] svg { display: block; overflow: visible; }
+.hero { margin: 0 0 30px; }
+
+.stage { cursor: default; -webkit-tap-highlight-color: transparent; }
+.stage:focus-visible { outline: 1px solid var(--accent); outline-offset: 6px; }
+.sub { display: flex; justify-content: space-between; align-items: baseline; gap: 2ch; margin-bottom: 14px; }
+.sub h2 { margin: 0; }
+
+.about { display: grid; grid-template-columns: minmax(0, 1fr) 13em; gap: 2ch 4ch; }
+.about .facts > div + div { margin-top: 14px; }
+.page[data-page="art"] .top { border-bottom: 0; }   /* empty page: the footer's rule is enough */
+.top + section { border-top: 1px solid var(--rule); }
+.page:not([data-page="home"]) .top + section { border-top: 0; }
+.label { font-size: 13px; color: var(--muted); }
+
+/* dated rows */
+.rows > li { display: grid; grid-template-columns: 8.5em minmax(0, 1fr); gap: 0 2ch; padding: 12px 0; }
+.rows > li:first-child { padding-top: 2px; }
+.rows > li:last-child { padding-bottom: 0; }
+.rows .d { color: var(--muted); font-size: 14px; padding-top: 2px; font-variant-numeric: tabular-nums; }
+.rows .meta { margin-top: 2px; }
+.rows .l { margin-top: 6px; font-size: 14px; display: flex; gap: 1.6ch; flex-wrap: wrap; }
+.rows h3 a { text-decoration: none; }
+.prose p:last-child { margin-bottom: 0; }
+
+
+
+footer { border-top: 1px solid var(--rule); padding-top: 14px; font-size: 13px; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1ch 3ch; }
+footer a { text-decoration: none; }
+
+
+/* in-page viewer for the visualisation and post pages (preview only) */
+.viewer { position: fixed; inset: 0; z-index: 20; background: var(--bg); }
+.viewer iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: var(--bg); }
+
+@media (max-width: 640px) {
+  .rows > li { grid-template-columns: minmax(0, 1fr); }
+  .rows .d { padding-top: 0; }
+  .about { grid-template-columns: minmax(0, 1fr); }
+}
+</style>
+</head>
+<body>
+<header class="hdr">
+  <div class="right">
+    <nav aria-label="Pages">
+      <a href="#" data-go="home">Home</a>
+      <a href="#writing" data-go="writing">Writing</a>
+      <a href="#experience" data-go="experience">Experience</a>
+      <a href="#visualisations" data-go="visualisations">Visualisations</a>
+      <a href="#art" data-go="art">Art</a>
+    </nav>
+    <button class="theme" id="theme" type="button" aria-label="Switch to light mode"><svg class="sun" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg><svg class="moon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg></button>
+  </div>
+</header>
+
+<div class="wrap">
+
+<!-- HOME -->
+<div class="page" data-page="home">
+  <figure class="hero">
+    <div class="stage" data-face="Score" data-text="WELCOME" tabindex="0" role="img" aria-label="Welcome, in an abstract alphabet"></div>
+  </figure>
+  <div class="top">
+    <h1>Aaron Shi</h1>
+    <p class="links"><a href="mailto:ashi0072@uni.sydney.edu.au" id="email" title="Click to copy">ashi0072@uni.sydney.edu.au</a><span class="sep">|</span><a href="https://github.com/pakkachan" target="_blank" rel="noopener">GitHub</a><span class="sep">|</span><span class="tbd">LinkedIn</span><span class="sep">|</span><span class="tbd">CV</span></p>
   </div>
 
-  <div class="menu-group">
-    <button class="menu-head" type="button" aria-expanded="false" aria-controls="menu-blogs">
-      <span class="menu-sq" aria-hidden="true"></span><span class="menu-txt">Blogs</span>
-    </button>
-    <div class="menu-roll" id="menu-blogs"><ul class="menu-sub">
-      {%- for row in rows %}
-        {%- assign parts = row | split: "|~|" %}
-      <li><a href="{{ site.baseurl }}{{ parts[1] }}">{{ parts[2] }}</a></li>
-      {%- endfor %}
-    </ul></div>
-  </div>
-
-  {% comment %} Interactive pages. Not in _data/interactive.yml, so not listed under Blogs. {% endcomment %}
-  <div class="menu-group">
-    <button class="menu-head" type="button" aria-expanded="false" aria-controls="menu-vis">
-      <span class="menu-sq" aria-hidden="true"></span><span class="menu-txt">Interact</span>
-    </button>
-    <div class="menu-roll" id="menu-vis"><ul class="menu-sub">
-      <li><a href="{{ site.baseurl }}/datapath/">RV32I datapath</a></li>
-    </ul></div>
-  </div>
-
-  {% comment %} No Art links yet. {% endcomment %}
-  <div class="menu-group">
-    <button class="menu-head" type="button" aria-expanded="false" aria-controls="menu-art">
-      <span class="menu-sq" aria-hidden="true"></span><span class="menu-txt">Art</span>
-    </button>
-    <div class="menu-roll" id="menu-art"><ul class="menu-sub">
-    </ul></div>
-  </div>
-
-  {% comment %} CV, LinkedIn and Email point to # until the real links are in. {% endcomment %}
-  <div class="menu-group">
-    <button class="menu-head" type="button" aria-expanded="false" aria-controls="menu-career">
-      <span class="menu-sq" aria-hidden="true"></span><span class="menu-txt">Career</span>
-    </button>
-    <div class="menu-roll" id="menu-career"><ul class="menu-sub">
-      <li><a href="#">CV</a></li>
-    </ul></div>
-  </div>
-
-  <div class="menu-group">
-    <button class="menu-head" type="button" aria-expanded="false" aria-controls="menu-contact">
-      <span class="menu-sq" aria-hidden="true"></span><span class="menu-txt">Contact</span>
-    </button>
-    <div class="menu-roll" id="menu-contact"><ul class="menu-sub">
-      <li><a href="#">LinkedIn</a></li>
-      <li><a href="https://github.com/{{ site.github }}">Github</a></li>
-      <li><a href="#">Email</a></li>
-    </ul></div>
-  </div>
+  <section>
+    <h2>About me</h2>
+    <div class="about">
+      <div class="prose"><p>Hi there. I'm Aaron Shi. Born and raised in NZ, I moved to Australia to study a Bachelor of Electrical Engineering at USYD (graduating mid 2028). Currently interning at QRT as a Quantitative Technologist.</p><p>Initially set on pursing a career in design and the arts, I pivoted to Electrical Engineering due to my growing interest in computing systems. This opened up my interests to fpgas, asics, inference engineering, whilst still being a graphic and interaction design enthusiast, so I hope you enjoy this website, which is still a work in progress :))</p></div>
+      <div class="facts small">
+        <div><div class="label">Currently</div>Electrical Engineering<br>The University of Sydney</div>
+        <div><div class="label">Elsewhere</div><a href="https://github.com/pakkachan" target="_blank" rel="noopener">GitHub</a><br><span class="tbd">LinkedIn</span></div>
+      </div>
+    </div>
+  </section>
 </div>
 
+<!-- WRITING -->
+<div class="page" data-page="writing" hidden>
+  <div class="top"><h1>Writing</h1><p class="lede small" style="margin-top:10px">Random bits and bobs, more to come</p></div>
+  <section>
+    <h2>2026</h2>
+    <ul class="rows">
+      <li><span class="d">14 Aug</span><div>
+        <h3><a href="/asic/" data-open="asic">ASIC Puzzle</a></h3>
+        <div class="meta">Deducing the functionality of an ASIC based off its GDS (a description of all shapes and materials that constitute a chip). We treat the chip as a black box, stimulate various inputs, and probe internal signals to decipher the chip's functionality...</div>
+        <div class="l"><a href="/asic/" data-open="asic">read</a></div>
+      </div></li>
+    </ul>
+  </section>
+</div>
+
+<!-- EXPERIENCE -->
+<div class="page" data-page="experience" hidden>
+  <div class="top"><h1>Experience</h1><p class="links"><span class="tbd">CV to come</span></p></div>
+  <section>
+    <h2>Education</h2>
+    <ul class="rows">
+      <li><span class="d">now – mid 2028</span><div>
+        <h3>Bachelor of Electrical Engineering</h3>
+        <div class="meta">The University of Sydney</div>
+      </div></li>
+    </ul>
+  </section>
+</div>
+
+<!-- VISUALISATIONS -->
+<div class="page" data-page="visualisations" hidden>
+  <div class="top"><h1>Visualisations</h1><p class="lede small" style="margin-top:10px">Interactive pages</p></div>
+  <section>
+    <h2>ELEC3608 <span class="course">Computer architecture</span></h2>
+    <ul class="rows">
+      <li><span class="d">Processor</span><div>
+        <h3><a href="/bypass/" data-open="bypass">Pipeline bypass simulator</a></h3>
+        <div class="meta">Step instructions through a five-stage pipeline and watch each stall, bypass and forwarding decision.</div>
+        <div class="l"><a href="/bypass/" data-open="bypass">open</a></div>
+      </div></li>
+      <li><span class="d">Memory</span><div>
+        <h3><a href="/cache/" data-open="cache">Cache simulator</a></h3>
+        <div class="meta">One 8-slot cache with 1, 2, 4 or 8 ways.</div>
+        <div class="l"><a href="/cache/" data-open="cache">open</a></div>
+      </div></li>
+      <li><span class="d">Processor</span><div>
+        <h3><a href="/datapath/" data-open="datapath">RV32I datapath</a></h3>
+        <div class="meta">A single-cycle RV32I datapath you can drag and reshape.</div>
+        <div class="l"><a href="/datapath/" data-open="datapath">open</a></div>
+      </div></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>ELEC3304 <span class="course">Control</span></h2>
+    <ul class="rows">
+      <li><span class="d">Stability</span><div>
+        <h3><a href="/nyquist/" data-open="nyquist">Nyquist, tracking ω</a></h3>
+        <div class="meta">Sweep ω and watch the Bode and Nyquist plots move together, with ω marked along the curve, gain and phase margins, and a table of every tracked frequency.</div>
+        <div class="l"><a href="/nyquist/" data-open="nyquist">open</a></div>
+      </div></li>
+    </ul>
+  </section>
+</div>
+
+<!-- ART (empty for now; rows parked in art-rows.parked.html) -->
+<div class="page" data-page="art" hidden>
+  <div class="top"><h1>Art</h1><p class="links"><span class="tbd">To come</span></p></div>
+</div>
+
+<footer><span>© Aaron Shi 2026</span><span><a href="https://github.com/pakkachan">GitHub</a></span></footer>
+</div>
+
+<div class="viewer" id="viewer" hidden><iframe id="vframe" title="Page"></iframe></div>
+
+
 <script>
-  (function () {
-    var groups = document.querySelectorAll('.menu-group');
-    Array.prototype.forEach.call(groups, function (g) {
-      g.querySelector('.menu-head').addEventListener('click', function () {
-        var opening = !g.classList.contains('open');
-        Array.prototype.forEach.call(groups, function (o) {
-          var on = o === g && opening;
-          o.classList.toggle('open', on);
-          o.querySelector('.menu-head').setAttribute('aria-expanded', String(on));
-        });
-      });
-    });
-  })();
+/* Sixteen abstract alphabets in five groups. None of them shows a letter: a word is a row of equal cells, one per letter, and
+   the only thing drawn in a cell is where that letter is open (the notch of an A, the counter of an O, the two bays of an S).
+   An element with data-face and data-text ("CHIP|STUD") is filled with an SVG, one cell per character, | starting a new row.
+   Each face has two settings: A (v = 0), where a hole is one small mark, and B (v = 1), where the mark has grown into the whole
+   cut and the letter can just be made out. svg(face, text, v) draws any point between. The frame, grid or base line stays put,
+   every mark stays in one piece, and it only ever travels straight from its A to its B. */
+const Lettering = (() => {
+  /* cuts on a 6 x 10 box (M and W are 8 wide, I is 2.4) */
+  const CUT = {
+    A: ['3,2.4 3,4.6', '3,10 3,6.6'], B: ['3,2.2 3,3.8', '3,6.2 3,7.8', '6,5 4.9,5'], C: ['6,5 2.3,5'],
+    D: ['3,2.4 3,7.6', '6,1.5 4.7,0', '6,8.5 4.7,10'], E: ['6,3.3 2.3,3.3', '6,6.7 2.3,6.7'], F: ['6,3.1 2.3,3.1', '6,6.2 2.3,6.2 2.3,10'],
+    G: ['6,3.2 2.3,3.2 2.3,6.9'], H: ['3,0 3,3.8', '3,10 3,6.2'], I: [], J: ['3.8,0 3.8,6 0,6'],
+    K: ['3.7,0 2.4,4', '3.7,10 2.4,6', '6,5 4.4,5'], L: ['2.4,0 2.4,7.4 6,7.4'], M: ['4,0 4,3.6', '2.5,10 2.5,3.6', '5.5,10 5.5,3.6'],
+    N: ['2.1,10 2.1,3.8', '3.9,0 3.9,6.2'], O: ['3,2.4 3,7.6'], P: ['3,2.2 3,4.2', '6,6.4 2.3,6.4 2.3,10'], Q: ['3,2.4 3,7', '4,7.6 6,10'],
+    R: ['3,2.2 3,4.2', '3,10 3,6.8', '6,5.6 4.9,5.6'], S: ['6,3.4 2.2,3.4', '0,6.6 3.8,6.6'], T: ['0,2.6 2,2.6 2,10', '6,2.6 4,2.6 4,10'],
+    U: ['3,0 3,7.4'], V: ['3,0 3,6.8', '0,6.4 1.9,10', '6,6.4 4.1,10'], W: ['2.5,0 2.5,6.4', '5.5,0 5.5,6.4', '4,10 4,6.4'],
+    X: ['3,0 3,3.2', '3,10 3,6.8', '0,5 1.7,5', '6,5 4.3,5'], Y: ['3,0 3,3.6', '0,6 2,6 2,10', '6,6 4,6 4,10'], Z: ['0,3.4 3.8,3.4', '6,6.6 2.2,6.6'],
+    0: ['3,2.4 3,7.6', '0,1.2 1.2,0', '6,8.8 4.8,10'], 1: ['0,3 2.2,3 2.2,10', '6,0 4,0 4,10 6,10'], 2: ['0,3.4 3.8,3.4', '6,6.6 2.2,6.6'], 3: ['0,3.3 3.7,3.3', '0,6.7 3.7,6.7'],
+    4: ['3,0 3,4', '0,6.8 3.7,6.8 3.7,10'], 5: ['6,3.4 2.2,3.4', '0,6.6 3.8,6.6'], 6: ['6,3.3 2.2,3.3', '2.4,6.8 3.9,6.8'], 7: ['0,2.8 3.6,2.8 3.6,10'],
+    8: ['3,2.2 3,3.8', '3,6.2 3,7.8'], 9: ['2.1,3.2 3.6,3.2', '0,6.7 3.8,6.7'] };
+  const WID = c => c === 'M' || c === 'W' ? 8 : c === 'I' ? 2.4 : 6;
+  /* the holes of a letter, x and y from 0 to 1, with the sides each one opens on (t r b l, two for a corner, none if closed) */
+  const HOLE = {};
+  for (const c in CUT) HOLE[c] = CUT[c].map(k => {
+    const p = k.split(' ').map(q => { const [x, y] = q.split(',').map(Number); return { x: x / WID(c), y: y / 10 }; }), a = p[0], z = p[p.length - 1];
+    const side = q => q.y === 0 ? 't' : q.y === 1 ? 'b' : q.x === 0 ? 'l' : q.x === 1 ? 'r' : '', s = side(a), e = side(z);
+    if (!s && !e) return { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2, s: '' };
+    if (!s || !e) { const q = s ? a : z; return { x: q.x, y: q.y, s: s || e }; }
+    if (s === e) return { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2, s };
+    const both = s + e; if (both === 'tb' || both === 'bt') return { x: 1, y: .5, s: 'r' };
+    return { x: both.includes('r') ? 1 : 0, y: both.includes('b') ? 1 : 0, s: both };
+  });
+  /* the cuts for setting B. No cut passes the middle of the cell: a bar in from a side stops half way, a corner is at most a
+     quarter, and a lone counter (sq) is a square that swells evenly from the centre. p runs from the opening inwards, area is
+     set when the path fences off a corner or a bay */
+  const FULL = {};
+  for (const c in CUT) FULL[c] = CUT[c].map((k, i) => {
+    let p = k.split(' ').map(q => { const [x, y] = q.split(',').map(Number); return [x / WID(c), y / 10]; });
+    const edge = q => q[0] === 0 || q[0] === 1 || q[1] === 0 || q[1] === 1, area = edge(p[0]) && edge(p[p.length - 1]), h = HOLE[c][i];
+    if (!area && edge(p[p.length - 1])) p.reverse();
+    const flat = area && p.length === 2; if (flat) p = [p[0], [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2], p[1]];
+    const S = h.s, cap = (v, a, b) => S.includes(a) ? Math.min(v, .5) : S.includes(b) ? Math.max(v, .5) : v;
+    if (S && !flat) p = p.map(q => [cap(q[0], 'l', 'r'), cap(q[1], 't', 'b')]);
+    if (S.length === 1 && !area) p = p.length > 2 ? [p[0], p[1], [p[1][0], .5]] : 'tb'.includes(S) ? [p[0], [p[0][0], p[1][1]]] : [p[0], [p[1][0], p[0][1]]];
+    const len = S ? 0 : Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), sq = len > .4;
+    if (sq) p = [[h.x, .25], [h.x, .75]];
+    return { p, area, flat, sq, len, poly: h.s.length > 1 ? [...p, [h.x, h.y]] : p };
+  });
+  const mix = (a, b, v) => a + (b - a) * v;
+  /* where a line across the cell at `at` runs through a cut: ax 0 reads along x (a row), 1 along y (a column) */
+  const scan1 = (f, at, ax, tol, hw) => { const L = [];
+    if (f.area || f.sq) { const X = [], P = f.sq ? [[.25, .25], [.75, .25], [.75, .75], [.25, .75]] : f.poly; P.forEach((a, i) => { const b = P[(i + 1) % P.length], q = 1 - ax; if ((a[q] <= at) !== (b[q] <= at)) X.push(a[ax] + (b[ax] - a[ax]) * (at - a[q]) / (b[q] - a[q])); }); X.sort((a, b) => a - b); for (let i = 0; i + 1 < X.length; i += 2) L.push([X[i], X[i + 1]]); return L; }
+    for (let i = 0; i + 1 < f.p.length; i++) { const a = f.p[i], b = f.p[i + 1], q = 1 - ax, lo = Math.min(a[q], b[q]), hi = Math.max(a[q], b[q]);
+      if (Math.abs(a[ax] - b[ax]) > hi - lo) { if (Math.abs(at - (lo + hi) / 2) <= tol) L.push([Math.min(a[ax], b[ax]), Math.max(a[ax], b[ax])]); }
+      else if (at >= lo && at <= hi) { const m = a[ax] + (b[ax] - a[ax]) * (at - a[q]) / (b[q] - a[q]); L.push([m - hw, m + hw]); } }
+    return L; };
+  const join = L => { const o = []; L.slice().sort((a, b) => a[0] - b[0]).forEach(([a, b]) => { const z = o[o.length - 1]; if (z && a <= z[1] + .005) z[1] = Math.max(z[1], b); else o.push([a, b]); }); return o; };
+  const rest = (L, a, b) => { const o = []; let x = a; join(L).forEach(([s, e]) => { if (s > x + .01) o.push([x, Math.min(s, b)]); x = Math.max(x, e); }); if (b > x + .01) o.push([x, b]); return o.filter(z => z[1] > z[0]); };
+  const n = v => +v.toFixed(2), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const R = (x, y, w, h) => `M${n(x)} ${n(y)}h${n(w)}v${n(h)}h${n(-w)}z`;
+  const O = (x, y, r) => `M${n(x - r)} ${n(y)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0`;
+  const ink = (d, c) => `<path d="${d}" fill="${c || 'currentColor'}"/>`;
+  const line = (d, w, o) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${n(w)}"${o ? ` opacity="${o}"` : ''}/>`;
+  const dirs = { t: [0, -1], b: [0, 1], l: [-1, 0], r: [1, 0] }, way = s => [...s].reduce((v, k) => [v[0] + dirs[k][0], v[1] + dirs[k][1]], [0, 0]);
+
+  /* one mark on its way: every corner of the full cut starts at the outer end o or the inner end i of the small mark */
+  const grow = (f, o, i, v, put) => { const e = f.p.length - 1; return f.p.map((p, k) => { const a = k === 0 || (f.area && k === e) ? o : i, b = put(p); return [mix(a[0], b[0], v), mix(a[1], b[1], v)]; }); };
+  /* the same for a cut that fences off a corner: the mark opens like a hinge at once, then the corner grows square */
+  const fence = (f, o, i, v, put) => { const L = grow(f, o, i, v, put); if (!(f.area && f.poly.length > f.p.length)) return L; const k = Math.min(1, v * 4), m = f.p[1];
+    if (f.flat) { L[1] = [0, 1].map(j => mix(i[j], (L[0][j] + L[2][j]) / 2, k)); return L; }
+    return L.map((p, n) => n === 1 ? p : [0, 1].map(j => mix(o[j], f.p[n][j] === m[j] ? L[1][j] : p[j], k))); };
+  const poly = L => 'M' + L.map(p => `${n(p[0])} ${n(p[1])}`).join('L');
+  /* a short line in from each opening (upright for a closed hole) growing into the cut */
+  const cuts = (C, u, t, v, swell) => { const l = [], a = []; C.forEach(q => q.h.forEach((h, k) => { const f = q.f[k], w = way(h.s), x = q.x + h.x * u, y = q.y + h.y * u; if (swell && !h.s) { const m = (f.sq ? .19 : f.len / 2) * u * v; a.push(R(x - m, y - m, 2 * m, 2 * m)); return; }
+    const L = fence(f, h.s ? [x, y] : [x, y - t / 2], h.s ? [x - w[0] * t, y - w[1] * t] : [x, y + t / 2], v, p => [q.x + p[0] * u, q.y + p[1] * u]); l.push(poly(L)); if (f.area) a.push(poly(h.s.length > 1 ? [...L, [x, y]] : L) + 'z'); })); return [l.join(''), a.join('')]; };
+  const stroke = (d, w, cap, col) => `<path d="${d}" fill="none" stroke="${col || 'currentColor'}" stroke-width="${n(w)}" stroke-linecap="${cap}" stroke-linejoin="${cap === 'round' ? 'round' : 'miter'}"/>`;
+
+  /* where a block mark A [l, t, r, b] reaches in setting B, in a W x H cell: its outer edges stay put, only the inner ones travel, so a bar keeps the thickness of its mark */
+  const reach = (f, h, A, W, H) => { const S = h.s, B = A.slice(), P = f.poly, xs = P.map(z => z[0]), ys = P.map(z => z[1]);
+    if (S.includes('l')) B[2] = Math.max(A[2], Math.min(.5, Math.max(...xs)) * W); if (S.includes('r')) B[0] = Math.min(A[0], Math.max(.5, Math.min(...xs)) * W);
+    if (S.includes('t')) B[3] = Math.max(A[3], Math.min(.5, Math.max(...ys)) * H); if (S.includes('b')) B[1] = Math.min(A[1], Math.max(.5, Math.min(...ys)) * H);
+    if (!f.area && f.p.length > 2) return [B, [B[0], B[1], B[0] + A[2] - A[0], Math.max(A[3], .5 * H)]]; return [B]; };
+
+  /* every face gets the cells ({x, y, h: holes, f: full cuts, c}), the cell size u, the grid (nc x nr), a rule weight s and the setting v */
+  const lattice = (u, nc, nr) => { let d = ''; for (let i = 0; i <= nc; i++) d += `M${n(i * u)} 0V${n(nr * u)}`; for (let j = 0; j <= nr; j++) d += `M0 ${n(j * u)}H${n(nc * u)}`; return d; };
+  const FACE = {
+    /* biometric */
+    Louvre(C, u, nc, nr, s, v) { let d = ''; const k = 5, p = u / k, w = p * .62;   /* bars, each broken where a hole falls on it; the breaks open along the cut */
+      C.forEach(q => { for (let i = 0; i < k; i++) { const cx = q.x + (i + .5) * p; if (q.c === ' ') { d += R(cx - w * .1, q.y + u * .04, w * .2, u * .92); continue; }
+        const G = []; q.h.forEach((h, m) => { const y = clamp(h.y, .1, .9), A = Math.round(clamp(h.x, .1, .9) * k - .5) === i ? [y - .13, y + .13] : null, B = scan1(q.f[m], (i + .5) / k, 1, .1, .1)[0]; if (A || B) { const z = B || A, c = (z[0] + z[1]) / 2, a = A || [c, c]; G.push([mix(a[0], z[0], v), mix(a[1], z[1], v)]); } });
+        rest(G, .04, .96).forEach(([a, b]) => d += R(cx - w / 2, q.y + a * u, w, (b - a) * u)); } }); return ink(d); },
+    Strata(C, u, nc, nr, s, v) { let d = ''; const k = 5, p = u / k;   /* a stack of slabs, cut short on the side a hole opens */
+      C.forEach(q => { if (q.c === ' ') return; for (let i = 0; i < k; i++) { let a = .06, b = .94; q.h.forEach(h => { if (Math.abs(clamp(h.y, .1, .9) * k - .5 - i) > .75) return; if (h.s.includes('l') || (h.s && h.x < .5)) a += .3; else if (h.s.includes('r') || (h.s && h.x > .5)) b -= .3; else { a += .2; b -= .2; } });
+        const B = rest(q.f.flatMap(f => scan1(f, (i + .5) / k, 0, .1, .1)), .06, .94); if (b - a <= .1) { a = .45; b = .55; } const e = B.length - 1;
+        B.forEach(([x, z], m) => { const f = m ? clamp((B[m - 1][1] + x) / 2, a, b) : a, t = m < e ? clamp((z + B[m + 1][0]) / 2, a, b) : b, X = mix(f, x, v), Z = mix(t, z, v); if (Z > X) d += R(q.x + X * u, q.y + (i + .16) * p, (Z - X) * u, p * .68); }); } }); return ink(d); },
+    Score(C, u, nc, nr, s, v) { let d = '', z = '';   /* a staff per row of text, one short note for each hole, held along the cut */
+      for (let j = 0; j < nr; j++) for (let i = 0; i < 5; i++) z += `M0 ${n((j + .18 + i * .16) * u)}H${n(nc * u)}`;
+      C.forEach(q => q.h.forEach((h, m) => { const at = Math.round(clamp(h.y, 0, 1) * 4), x = clamp(h.x, .18, .82); for (let i = 0; i < 5; i++) { const B = scan1(q.f[m], i * .16 + .18, 0, .09, .1)[0], A = i === at ? [x - .18, x + .18] : null; if (!A && !B) continue; const b = B || A, c = (b[0] + b[1]) / 2, a = A || [c, c], X = mix(a[0], b[0], v), Z = mix(a[1], b[1], v); if (Z - X > .004) d += R(q.x + X * u, q.y + (.135 + i * .16) * u, (Z - X) * u, u * .09); } })); return line(z, Math.max(.6, u * .007), .4) + ink(d, 'var(--accent)'); },
+    /* alteration */
+    Hole(C, u, nc, nr, s, v) { const r = u * .092, m = r * 1.45; let d = '';   /* a dot, drawn out inwards from where it sits; a closed counter's dot just gets bigger */
+      const pill = (l, t, x, b, k) => `M${n(l + k)} ${n(t)}H${n(x - k)}A${n(k)} ${n(k)} 0 0 1 ${n(x)} ${n(t + k)}V${n(b - k)}A${n(k)} ${n(k)} 0 0 1 ${n(x - k)} ${n(b)}H${n(l + k)}A${n(k)} ${n(k)} 0 0 1 ${n(l)} ${n(b - k)}V${n(t + k)}A${n(k)} ${n(k)} 0 0 1 ${n(l + k)} ${n(t)}z`;
+      C.forEach(q => q.h.forEach((h, k) => { const x = clamp(h.x * u, m, u - m), y = clamp(h.y * u, m, u - m); if (!v) { d += O(q.x + x, q.y + y, r); return; }
+        if (!h.s) { d += O(q.x + x, q.y + y, mix(r, q.f[k].sq ? r * 2.3 : r * 1.15, v)); return; }
+        reach(q.f[k], h, [x - r, y - r, x + r, y + r], u, u).forEach(B => { const [l, t, X, b] = [x - r, y - r, x + r, y + r].map((o, i) => mix(o, B[i], v)); d += pill(q.x + l, q.y + t, q.x + X, q.y + b, r); }); }));
+      return line(lattice(u, nc, nr), s) + ink(d); },
+    Divot(C, u, nc, nr, s, v) { return line(lattice(u, nc, nr), s) + line(cuts(C, u, u * .2, v)[0], mix(s, s * 1.5, v)); },
+    Pin(C, u, nc, nr, s, v) { const g = u * .11, r = u * .055, W = u - 2 * g, H = u - 3.2 * g; let d = '', p = '';   /* pins astride the edge where a letter opens; each keeps its outer end and grows inwards */
+      C.forEach(q => { const X = q.x + g, Y = q.y + g * 1.6; d += R(X, Y, W, H);
+        q.h.forEach((h, k) => { const f = q.f[k], x = h.x * W, y = h.y * H, A = [x - r, y - r, x + r, y + r], m = clamp(f.sq ? H / 2 : f.len * H, 2.8 * r, H / 2) / 2;
+          (h.s ? reach(f, h, A, W, H) : [[x - m, y - m, x + m, y + m]]).forEach(B => { const [l, t, z, b] = A.map((o, i) => mix(o, B[i], v)); p += R(X + l, Y + t, z - l, b - t); }); }); });
+      return line(d, s * .8) + ink(p, 'var(--accent)'); },
+    Nick(C, u, nc, nr, s, v) { const g = Math.max(.8, u * .012), w = Math.max(1.2, u * .035); let d = '';
+      C.forEach(q => { if (q.c !== ' ') d += R(q.x + g, q.y + g, u - 2 * g, u - 2 * g); }); const [l, a] = cuts(C, u, u * .2, v);
+      return ink(d) + (v ? ink(a, 'var(--bg)') : '') + stroke(l, mix(w, u * .11, v), 'butt', 'var(--bg)'); },
+    /* modular */
+    Punch(C, u, nc, nr, s, v) { const m = u * .055, p = (u - 2 * m) / 5; let d = '';   /* m: the gap between letters */
+      C.forEach(q => { const at = q.h.map(h => Math.min(4, Math.floor(h.x * 5)) + ',' + Math.min(4, Math.floor(h.y * 5)));
+        for (let y = 0; y < 5; y++) { const S = q.f.flatMap(f => scan1(f, (y + .5) / 5, 0, .1, .1)); for (let x = 0; x < 5; x++) { const X = (x + .5) / 5, A = q.c === ' ' || at.includes(x + ',' + y), B = A || S.some(([a, b]) => X >= a && X <= b); d += O(q.x + m + (x + .5) * p, q.y + m + (y + .5) * p, p * mix(A ? .1 : .34, B ? .1 : .4, v)); } } }); return ink(d); },
+    Tile(C, u, nc, nr, s, v) { const g = u * .08, W = u - 2 * g; let d = '', f = '';   /* a filled square; it keeps its outer edges and grows inwards, unless another is in the way */
+      C.forEach(q => { f += R(q.x + g, q.y + g, W, W); const L = q.h.map(h => { const x = Math.min(2, Math.floor(h.x * 3)) / 3, y = Math.min(2, Math.floor(h.y * 3)) / 3; return [x, y, x + 1 / 3, y + 1 / 3]; });
+        const G = L.map((A, k) => { const h = q.h[k], F = q.f[k], B = h.s ? reach(F, h, A, 1, 1)[0] : F.sq ? [.25, .25, .75, .75] : A; return h.s.length === 1 && F.area ? [B[0], A[1], B[2], A[3]] : B; });
+        const meet = (z, B) => { const x = Math.min(z[2], B[2]) - Math.max(z[0], B[0]), y = Math.min(z[3], B[3]) - Math.max(z[1], B[1]); return x > -.01 && y > -.01 && x + y > .02; };
+        L.forEach((A, k) => { const B = G.some((z, i) => i !== k && meet(z, G[k])) ? A : G[k];
+          const [x, y, X, Y] = A.map((z, i) => mix(z, B[i], v)); d += R(q.x + g + x * W, q.y + g + y * W, (X - x) * W, (Y - y) * W); }); }); return line(f, s * .7) + ink(d); },
+    Ring(C, u, nc, nr, s, v) { const r = u * .37, w = u * .1, gap = .36; let d = '', dot = '', k = '';   /* a ring, broken towards each hole; from each break a line runs in, and a closed counter's dot gets bigger */
+      C.forEach(q => { if (q.c === ' ') return; const cx = q.x + u / 2, cy = q.y + u / 2, as = q.h.filter(h => h.s).map(h => Math.atan2(h.y - .5, h.x - .5)).sort((a, b) => a - b), pt = a => `${n(cx + r * Math.cos(a))} ${n(cy + r * Math.sin(a))}`;
+        q.h.forEach((h, i) => { const F = q.f[i], put = p => { const x = (p[0] - .5) * u * .74, y = (p[1] - .5) * u * .74, l = Math.hypot(x, y), m = u * .37; return l > m ? [cx + x / l * m, cy + y / l * m] : [cx + x, cy + y]; }; if (!h.s) { dot += O(cx, q.y + u * h.y, u * mix(.07, F.sq ? .15 : .08, v)); return; } if (!v) return; const o = put([h.x, h.y]); k += poly(grow(F, o, o, v, put)); });
+        if (!as.length) { d += O(cx, cy, r); return; } as.forEach((a, i) => { const z = i + 1 < as.length ? as[i + 1] : as[0] + 2 * Math.PI, A = a + gap, B = z - gap; if (B > A) d += `M${pt(A)}A${n(r)} ${n(r)} 0 ${B - A > Math.PI ? 1 : 0} 1 ${pt(B)}`; }); });
+      return line(d, w) + ink(dot) + (k ? stroke(k, u * .08 * Math.min(1, v * 3), 'round') : ''); },
+    /* patterned */
+    Spoke(C, u, nc, nr, s, v) { let a = '', z = '', c = ''; const g = u * .1, m = u / 2;   /* eight fixed spokes, dark where one points at a hole; the dark ones move onto the cut */
+      C.forEach(q => { const put = p => [q.x + g + p[0] * (u - 2 * g), q.y + g + p[1] * (u - 2 * g)], ray = (i, R) => { const A = i * Math.PI / 4; return [q.x + m + Math.cos(A) * R, q.y + m + Math.sin(A) * R]; };
+        q.h.forEach((h, k) => { if (h.s) { const i = (Math.round(Math.atan2(h.y - .5, h.x - .5) / (Math.PI / 4)) + 8) % 8; a += poly(fence(q.f[k], ray(i, m - g), ray(i, u * .17), v, put)); } else { const o = [q.x + m, q.y + m]; if (v) a += poly(grow(q.f[k], o, o, v, put)); c += O(...[0, 1].map(j => mix(o[j], put([h.x, h.y])[j], v)), u * .05); } });
+        for (let i = 0; i < 8; i++) z += poly([ray(i, u * .17), ray(i, m - g)]); });
+      return line(z, s * .8, n(mix(.35, .2, v))) + line(a, mix(s * 1.8, s * 2.4, v)) + ink(c); },
+    Cross(C, u, nc, nr, s, v) { let a = '', z = ''; const g = u * .08, w = u - 2 * g;   /* a crossed frame; the bars around a hole are dark, and fold in through the opening */
+      C.forEach(q => { const X = q.x + g, Y = q.y + g, put = p => [X + p[0] * w, Y + p[1] * w], go = (A, B) => { a += poly(A.map((p, i) => { const f = put(p), t = put(B[i]); return [mix(f[0], t[0], v), mix(f[1], t[1], v)]; })); };
+        z += R(X, Y, w, w) + poly([put([0, 0]), put([1, 1])]) + poly([put([1, 0]), put([0, 1])]);
+        q.h.forEach((h, k) => { const F = q.f[k], P = F.p, S = { t: [[0, 0], [1, 0]], b: [[0, 1], [1, 1]], l: [[0, 0], [0, 1]], r: [[1, 0], [1, 1]] };
+          if (!h.s) { const D = h.y < .5 ? [[0, 0], [1, 1]] : [[1, 0], [0, 1]]; go(D, [P[0], P[P.length - 1]]); return; }
+          if (h.s.length > 1) { const o = [h.x, h.y], far = p => p[1] === h.y ? [1 - h.x, h.y] : [h.x, 1 - h.y]; const E = P[P.length - 1], square = (P[0][0] === P[1][0] || P[0][1] === P[1][1]) && P.length === 3;
+            if (square) [P[0], E].forEach(p => { const j = p[0] === P[1][0] ? 1 : 0, A = [[...o], [...o]]; A[0][j] = p[j]; A[1][j] = 1 - p[j]; go(A, [p, P[1]]); }); else go([far(P[0]), ...P.slice(1, -1).map(() => o), far(E)], P); return; }
+          const bar = S[h.s]; if (F.area) { go([bar[0], bar[0], bar[1], bar[1]], P); return; }
+          bar.forEach(e => go([e, ...P.map(() => P[0])], [P[0], ...P])); }); });
+      return line(z, s, n(mix(.28, .18, v))) + stroke(a, mix(s * 1.6, s * 2.2, v), 'square'); },
+    Meander(C, u, nc, nr, s, v) { let d = '', b2 = ''; const w = u / 4, r = w / 2, t = Math.max(1, u * .032);   /* one unbroken line a row; each hole pulls a bend short, then the line swells where the letter is */
+      for (let j = 0; j < nr; j++) { const row = C.slice(j * nc, j * nc + nc), T = j * u + u * .06 + r, B = (j + 1) * u - u * .06 - r; d += `M${n(r)} ${n(B + r)}`;
+        row.forEach((q, i) => { let a = T, b = B, e = T; q.h.forEach(h => { const S = h.s, k = u * .3; if (S.includes('l') || (S === 't' && h.x < .6)) a += k; if (S.includes('b') || !S) b -= S ? k : k * 1.3; if (S.includes('r') || (S === 't' && h.x >= .5)) e += k; }); b = Math.max(b, T + u * .3); a = Math.min(a, b - r * .4); e = Math.min(e, b - r * .4); a = mix(a, T, v); b = mix(b, B, v); e = mix(e, T, v); const h = `a${n(r)} ${n(r)} 0 0`;
+          d += `V${n(a)}${h} 1 ${n(w)} 0V${n(b)}${h} 0 ${n(w)} 0V${n(e)}${h} 1 ${n(w)} 0V${n(B)}`; if (i < nc - 1) d += `${h} 0 ${n(w)} 0`; else d += `v${n(r)}`;
+          if (v && q.c !== ' ') [a, a, e, e].forEach((top, k) => rest(q.f.flatMap(f => scan1(f, (k + .5) / 4, 1, .126, .1)), .06, .94).forEach(([y, z]) => { const Y = Math.max(q.y + y * u, top - r * .3), Z = Math.min(q.y + z * u, (k === 1 || k === 2 ? b : B) + r * .3); if (Z > Y) b2 += `M${n(q.x + r + k * w)} ${n(Y)}V${n(Z)}`; })); }); }
+      return line(d, t) + (v ? stroke(b2, mix(t, u * .15, v), 'butt') : ''); },
+    /* distorted */
+    Dent(C, u, nc, nr, s, v) { let d = '', o = ''; const g = u * .1, W = u - 2 * g, e = .05 * u / W, k = .09 * u / W, t = .06;   /* a box whose outline steps in at each hole, deeper and deeper */
+      const side = { t: [p => p[0], (a, z) => [a, z]], r: [p => p[1], (a, z) => [1 - z, a]], b: [p => 1 - p[0], (a, z) => [1 - a, 1 - z]], l: [p => 1 - p[1], (a, z) => [z, 1 - a]] };
+      const around = P => { const L = [], M = []; P.forEach((p, i) => { const a = P[i - 1], b = P[i + 1], N = (x, y) => { const l = Math.hypot(y[0] - x[0], y[1] - x[1]) || 1; return [-(y[1] - x[1]) / l, (y[0] - x[0]) / l]; }, m = a ? N(a, p) : N(p, b), q = b ? N(p, b) : m, f = 1 / (1 + m[0] * q[0] + m[1] * q[1]), x = (m[0] + q[0]) * f * t, y = (m[1] + q[1]) * f * t; L.push([p[0] + x, p[1] + y]); M.push([p[0] - x, p[1] - y]); }); return [L, M]; };
+      C.forEach(q => { const put = p => [q.x + g + p[0] * W, q.y + g + p[1] * W], S = { t: [], r: [], b: [], l: [] }, cor = {}, to = (a, b) => put([mix(a[0], b[0], v), mix(a[1], b[1], v)]);
+        q.h.forEach((h, i) => { const F = q.f[i]; if (!h.s) { if (v) { const m = (F.sq ? .44 : F.len) / 2, c = [h.x, h.y]; o += poly([[-m, -m], [m, -m], [m, m], [-m, m]].map(p => to(c, [c[0] + p[0], c[1] + p[1]]))) + 'z'; } return; }
+          const z = h.s.length > 1 ? [...h.s].find(x => 'tb'.includes(x)) : h.s, [at, un] = side[z], a = clamp(at([h.x, h.y]), .14, .86), A = [un(a - k, 0), un(a - k, e), un(a + k, e), un(a + k, 0)]; let B;
+          if (F.area) { B = F.p.slice(); if (h.s.length > 1) { const on = p => (z === 't' ? p[1] === 0 : p[1] === 1) && p[0] !== h.x; const first = at([h.x, h.y]) > .5; if (on(B[0]) !== first) B.reverse(); const m = B[1], sq = B[0][0] === m[0] || B[0][1] === m[1], E = B[B.length - 1]; cor[h.x + ',' + h.y] = first ? E : B[0]; B = !sq ? [B[0], m, m, E] : first ? [B[0], m, [A[2][0], m[1]], [A[3][0], m[1]]] : [[A[0][0], m[1]], [A[1][0], m[1]], m, E]; } else if (at(B[0]) > at(B[3])) B.reverse(); S[z].push([a, A.map((p, m) => to(p, B[m]))]); return; }
+          let [L, M] = around(F.p); if (at(L[0]) > at(M[0])) [L, M] = [M, L]; S[z].push([a, [...L.map((p, m) => to(m ? A[1] : A[0], p)), ...M.map((p, m) => to(m ? A[2] : A[3], p)).reverse()]]); });
+        const P = []; [['t', [0, 0]], ['r', [1, 0]], ['b', [1, 1]], ['l', [0, 1]]].forEach(([z, c]) => { P.push(to(c, cor[c + ''] || c)); S[z].sort((a, b) => a[0] - b[0]).forEach(x => P.push(...x[1])); }); d += poly(P) + 'z'; });
+      return line(d, s) + (v ? stroke(o, s * Math.min(1, v * 4), 'butt') : ''); },
+    Drift(C, u, nc, nr, s, v) { let d = '', b = ''; const k = 6, g = u / k, a = u * .1, f = u * .05, t = Math.max(1, g * .26);   /* even lines, each stepping aside under a hole, then swelling where the letter is */
+      for (let j = 0; j < nr; j++) for (let i = 0; i < k; i++) { const y = j * u + (i + .28) * g; d += `M0 ${n(y)}`; for (let c = 0; c < nc; c++) { const q = C[j * nc + c], D = g * .5 * (1 - v); q.h.filter(h => Math.min(k - 1, Math.floor(h.y * k)) === i || Math.min(k - 1, Math.floor(h.y * k)) === i + 1).map(h => clamp(h.x, .18, .82) * u).sort((m, z) => m - z).filter((x, m, z) => !m || x - z[m - 1] > 2 * (a + f)).forEach(x => { const X = q.x + x; d += `H${n(X - a - f)}L${n(X - a)} ${n(y + D)}H${n(X + a)}L${n(X + a + f)} ${n(y)}`; });
+          if (v && q.c !== ' ') rest(q.f.flatMap(F => scan1(F, (i + .5) / k, 0, .09, .1)), .06, .94).forEach(([x, z]) => b += `M${n(q.x + x * u)} ${n(y)}H${n(q.x + z * u)}`); } d += `H${n(nc * u)}`; }
+      return line(d, mix(t, t * .5, v)) + (v ? stroke(b, mix(t * .5, g * .72, v), 'butt') : ''); },
+    Slab(C, u, nc, nr, s, v) { let d = '';   /* solid blocks pushed out of line by their holes; they settle into place as the cuts run in */
+      C.forEach(q => { if (q.c === ' ') return; let a = 0, b = u, l = 0, r = u; const k = u * .13, g = u * .015 * v; q.h.forEach(h => { if (h.s.includes('t')) a += k; if (h.s.includes('b')) b -= k; if (h.s === 'l') l += k; if (h.s === 'r') r -= k; if (!h.s) a += k * .5; }); a = mix(a, 0, v) + g; b = mix(b, u, v) - g; l = mix(l, 0, v) + g; r = mix(r, u, v) - g; d += R(q.x + l - .2, q.y + a, r - l + .4, b - a); });
+      if (!v) return ink(d); const [l, a] = cuts(C, u, 0, v, true); return ink(d) + ink(a, 'var(--bg)') + stroke(l, u * .1 * Math.min(1, v * 2), 'butt', 'var(--bg)'); }
+  };
+  const GROUPS = [['Biometric', ['Louvre', 'Strata', 'Score']], ['Alteration', ['Hole', 'Divot', 'Pin', 'Nick']], ['Modular', ['Punch', 'Tile', 'Ring']], ['Patterned', ['Spoke', 'Cross', 'Meander']], ['Distorted', ['Dent', 'Drift', 'Slab']]];
+
+  const clean = t => t.toUpperCase().replace(/[^A-Z0-9| ]/g, '');
+  /* running text to rows of nc cells, cut or padded to nr rows */
+  const wrap = (t, nc, nr) => { const s = clean(t).replace(/\|/g, ' ').padEnd(nc * nr).slice(0, nc * nr); return s.match(new RegExp(`.{${nc}}`, 'g')).join('|'); };
+  function svg(face, text, v = 0) {
+    const L = clean(text).split('|'), nc = Math.max(...L.map(l => l.length)), nr = L.length, u = 100, C = [];
+    L.forEach((l, j) => [...l.padEnd(nc)].forEach((c, i) => C.push({ c, x: i * u, y: j * u, h: HOLE[c] || [], f: FULL[c] || [] })));
+    return `<svg viewBox="-1.5 -1.5 ${nc * u + 3} ${nr * u + 3}" width="100%" aria-hidden="true" focusable="false">${FACE[face](C, u, nc, nr, 0.030 * u, v)}</svg>`;
+  }
+  /* hover: A to B on an S-curve, the same way back; a turn half way carries on from where the marks are. A tap switches */
+  const MS = 900, at = new Map(), goal = new Map(), ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(2 - 2 * x, 3) / 2, host = el => el.closest('[data-hover]');
+  const draw = (el, v) => { if (v === undefined) v = ease(at.get(host(el)) || 0); el.innerHTML = svg(el.dataset.face, el.dataset.text, v); };
+  let last = 0, raf = 0;
+  const tick = now => { const d = last ? Math.min(50, now - last) / MS : 0; last = now; let busy = false;
+    goal.forEach((to, el) => { const x = at.get(el) || 0, y = to ? Math.min(1, x + d) : Math.max(0, x - d); at.set(el, y); (el.matches('[data-face]') ? [el] : el.querySelectorAll('[data-face]')).forEach(e => draw(e)); if (y === to) goal.delete(el); else busy = true; });
+    raf = busy ? requestAnimationFrame(tick) : 0; if (!busy) last = 0; };
+  const go = (el, to) => { if ((at.get(el) || 0) === to && !goal.has(el)) return; goal.set(el, to); if (!raf) raf = requestAnimationFrame(tick); };
+  const hover = el => { let touch = false; el.dataset.hover = '';
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') go(el, 1); }); el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') go(el, 0); });
+    el.addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; });
+    el.addEventListener('click', () => { if (touch) go(el, goal.has(el) ? 1 - goal.get(el) : at.get(el) ? 0 : 1); });
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) go(el, 1); }); el.addEventListener('blur', () => { if (!el.matches(':hover')) go(el, 0); }); };
+  const scan = (root = document) => root.querySelectorAll('[data-face][data-text]').forEach(el => draw(el));
+  return { faces: GROUPS.flatMap(q => q[1]), groups: GROUPS, svg, draw, scan, hover, wrap, clean };
+})();
+
 </script>
+<script>
+{
+  const PREVIEW = false;
+  const pages = [...document.querySelectorAll('.page')];
+  const names = pages.map(p => p.dataset.page);
+  const subs = ['asic', 'datapath', 'bypass', 'cache', 'bode-nyquist', 'nyquist'];
+  const tabOf = { asic: 'writing', datapath: 'visualisations', bypass: 'visualisations', cache: 'visualisations', 'bode-nyquist': 'visualisations', nyquist: 'visualisations' };
+  const navLinks = [...document.querySelectorAll('.hdr nav a')];
+  const viewer = document.getElementById('viewer'), vframe = document.getElementById('vframe');
+  const root = document.documentElement;
+  let current = null, openSub = null;
+
+  const fromHash = () => { const h = location.hash.slice(1); return names.includes(h) || (PREVIEW && subs.includes(h)) ? h : 'home'; };
+  const titles = { home: 'Aaron Shi', writing: 'Writing', art: 'Art', experience: 'Experience', visualisations: 'Visualisations', asic: 'ASIC puzzle', datapath: 'RV32I datapath', bypass: 'Pipeline bypass simulator', cache: 'Cache simulator', 'bode-nyquist': 'Bode Nyquist', nyquist: 'Nyquist, tracking ω' };
+
+  function mark(name) {
+    const tab = tabOf[name] || name;
+    navLinks.forEach(a => a.dataset.go === tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    document.title = name === 'home' ? 'Aaron Shi' : titles[name] + ' · Aaron Shi';
+  }
+
+  function syncFrame() {
+    try { const d = vframe.contentDocument; if (d && d.documentElement) d.documentElement.setAttribute('data-theme', root.getAttribute('data-theme')); } catch (e) {}
+  }
+
+  function openPage(name) {
+    if (openSub !== name) {
+      const t = document.getElementById('tpl-' + name);
+      vframe.srcdoc = t ? JSON.parse(t.textContent) : '';
+      openSub = name;
+    }
+    viewer.hidden = false; root.style.overflow = 'hidden';
+  }
+  function closePage() { viewer.hidden = true; root.style.overflow = ''; }
+
+  function show(name) {
+    if (subs.includes(name)) { mark(name); current = name; openPage(name); return; }
+    closePage();
+    if (name === current) return;
+    const next = pages[names.indexOf(name)];
+    current = name; mark(name);
+    pages.forEach(p => { p.hidden = p !== next; });
+    window.scrollTo(0, 0);
+  }
+
+  function go(name) {
+    const h = name === 'home' ? '' : '#' + name;
+    if (location.hash !== h) history.pushState(null, '', h || location.pathname + location.search);
+    show(name);
+  }
+  window.__go = go;
+
+  document.addEventListener('click', e => {
+    const o = e.target.closest('[data-open]');
+    if (o && PREVIEW) { e.preventDefault(); go(o.dataset.open); return; }
+    const t = e.target.closest('[data-go]');
+    if (!t) return;
+    e.preventDefault(); go(t.dataset.go);
+  });
+  addEventListener('popstate', () => show(fromHash()));
+  addEventListener('hashchange', () => show(fromHash()));
+  vframe.addEventListener('load', syncFrame);
+
+  /* theme */
+  const tb = document.getElementById('theme');
+  const label = () => { tb.setAttribute('aria-label', root.getAttribute('data-theme') === 'light' ? 'Switch to dark mode' : 'Switch to light mode'); };
+  label();
+  tb.addEventListener('click', () => {
+    const t = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+    const flip = () => { root.setAttribute('data-theme', t); label(); syncFrame(); };
+    flip();
+    try { localStorage.setItem('theme', t); } catch (e) {}
+  });
+
+  /* the home lettering: hover moves it from abstract to slightly readable */
+  Lettering.scan(); Lettering.hover(document.querySelector('.stage'));
+
+  /* email: a click copies the address (mail links do nothing without a mail app) */
+  const em = document.getElementById('email'), addr = 'ashi0072@uni.sydney.edu.au';
+  em.addEventListener('click', e => {
+    e.preventDefault();
+    const done = () => { em.textContent = 'email copied'; setTimeout(() => em.textContent = addr, 1600); };
+    const select = () => { const r = document.createRange(); r.selectNodeContents(em); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
+    try { navigator.clipboard.writeText(addr).then(done, select); } catch (err) { select(); }
+  });
+
+  show(fromHash());
+}
+</script>
+</body>
+</html>
