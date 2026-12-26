@@ -89,7 +89,7 @@ h3 { font-size: 17px; line-height: 1.35; letter-spacing: -.015em; font-weight: 4
 [data-face] svg { display: block; overflow: visible; }
 .hero { margin: 0 0 30px; }
 
-.stage { cursor: default; -webkit-tap-highlight-color: transparent; }
+.stage { cursor: pointer; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
 .stage:focus-visible { outline: 1px solid var(--accent); outline-offset: 6px; }
 .sub { display: flex; justify-content: space-between; align-items: baseline; gap: 2ch; margin-bottom: 14px; }
 .sub h2 { margin: 0; }
@@ -147,7 +147,7 @@ footer a { text-decoration: none; }
 <!-- HOME -->
 <div class="page" data-page="home">
   <figure class="hero">
-    <div class="stage" data-face="Pin" data-text="WELCOME" tabindex="0" role="img" aria-label="Welcome, in an abstract alphabet"></div>
+    <div class="stage" data-face="Pin" data-text="WELCOME" tabindex="0" role="button" aria-pressed="false" aria-label="Welcome, in an abstract alphabet. Make it more readable"></div>
   </figure>
   <div class="top">
     <h1>Aaron Shi</h1>
@@ -436,8 +436,11 @@ const Lettering = (() => {
     el.addEventListener('pointerdown', e => { touch = e.pointerType !== 'mouse'; });
     el.addEventListener('click', () => { if (touch) go(el, goal.has(el) ? 1 - goal.get(el) : at.get(el) ? 0 : 1); });
     el.addEventListener('focus', () => { if (el.matches(':focus-visible')) go(el, 1); }); el.addEventListener('blur', () => { if (!el.matches(':hover')) go(el, 0); }); };
+  /* the same move on a click (or Enter / Space); the next click takes it back */
+  const press = el => { el.dataset.hover = ''; const flip = () => { const to = goal.has(el) ? 1 - goal.get(el) : at.get(el) ? 0 : 1; el.setAttribute('aria-pressed', to === 1); go(el, to); };
+    el.addEventListener('click', flip); el.addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); if (!e.repeat) flip(); }); };
   const scan = (root = document) => root.querySelectorAll('[data-face][data-text]').forEach(el => draw(el));
-  return { faces: GROUPS.flatMap(q => q[1]), groups: GROUPS, svg, draw, scan, hover, wrap, clean };
+  return { faces: GROUPS.flatMap(q => q[1]), groups: GROUPS, svg, draw, scan, hover, press, wrap, clean };
 })();
 
 </script>
@@ -515,8 +518,8 @@ const Lettering = (() => {
     try { localStorage.setItem('theme', t); } catch (e) {}
   });
 
-  /* the home lettering: hover moves it from abstract to slightly readable */
-  Lettering.scan(); Lettering.hover(document.querySelector('.stage'));
+  /* the home lettering: a click moves it from abstract to slightly readable, the next one back */
+  Lettering.scan(); Lettering.press(document.querySelector('.stage'));
 
   /* email: a click copies the address (mail links do nothing without a mail app) */
   const em = document.getElementById('email'), addr = 'ashi0072@uni.sydney.edu.au';
