@@ -149,10 +149,10 @@ footer a:hover { color: var(--hover); }
 #bn .bn-k { color: var(--muted); font-size: 13px; margin-left: .5em; }
 </style>
 <style>:root { --accent: #e64626; }
-.head { padding-top: 36px; }   /* the title sits where the tabs' titles sit */
+.head { padding-top: 36px; padding-bottom: 20px; }   /* the title sits where the tabs' titles sit */
 @media (max-width: 640px) { .head { padding-top: 20px; } }
 .head h1.post, .head h1 { font-size: 30px !important; font-weight: 300 !important; line-height: 1.15 !important; letter-spacing: -.03em !important; }
-</style>
+main { max-width: calc(720px + 2 * var(--pad)); } @media (min-width: 821px) { #bn .bn-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; } #bn .bn-grid > div:first-child { grid-column: 1; } }</style>
 </head>
 <body>
 <header class="hdr">
